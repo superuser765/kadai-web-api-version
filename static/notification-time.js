@@ -1,9 +1,10 @@
 (() => {
   "use strict";
 
-  const NOTICE_TIME_STORAGE_KEY = "timetable_notice_time_v1";
   const CHECK_INTERVAL_MS = 30000;
   const DEFAULT_SETTINGS = {
+    deadlineNotice: true,
+    lectureNotice: false,
     daysBefore: 1,
     notifyTime: "09:00",
     notifiedKeys: {}
@@ -11,14 +12,16 @@
 
   let noticeSettings = structuredClone(DEFAULT_SETTINGS);
   let checkTimerId = null;
-  let lastLoadedEmail = null;
+  let lastLoadedUserId = null;
+  const pendingSendKeys = new Set();
 
   const appContent = document.getElementById("app-content");
   const deadlineCheckbox = document.getElementById("deadline-notice");
+  const lectureCheckbox = document.getElementById("lecture-notice");
   const notificationPanel = document.querySelector("#notification-page .panel");
   const allAssignmentList = document.getElementById("all-assignment-list");
 
-  if (!appContent || !deadlineCheckbox || !notificationPanel) {
+  if (!appContent || !deadlineCheckbox || !lectureCheckbox || !notificationPanel) {
     return;
   }
 
@@ -51,7 +54,7 @@
       <button type="button" id="test-deadline-notice" class="notice-secondary-button">テスト通知を送信</button>
       <span id="browser-notice-status" class="note"></span>
     </div>
-    <p id="notice-time-status" class="note"></p>
+    <p id="notice-time-status" class="note" role="status"></p>
     <div class="notice-schedule-box">
       <h4>通知予定の提出物</h4>
       <ul id="notice-schedule-list" class="setting-list"></ul>
@@ -79,30 +82,19 @@
   const saveStatusEl = document.getElementById("notice-time-status");
   const scheduleListEl = document.getElementById("notice-schedule-list");
 
-  function getActiveEmail() {
-    return typeof currentEmail !== "undefined" ? currentEmail : null;
-  }
-
-  function getActiveKey() {
-    return typeof currentKey !== "undefined" ? currentKey : null;
+  function getActiveUser() {
+    if (window.TimetableApp && typeof window.TimetableApp.getCurrentUser === "function") {
+      return window.TimetableApp.getCurrentUser();
+    }
+    return null;
   }
 
   function getAssignmentsList() {
-    return typeof assignments !== "undefined" && Array.isArray(assignments)
-      ? assignments
-      : [];
-  }
-
-  function readStoredMap() {
-    try {
-      return JSON.parse(localStorage.getItem(NOTICE_TIME_STORAGE_KEY) || "{}");
-    } catch {
-      return {};
+    if (window.TimetableApp && typeof window.TimetableApp.getAssignments === "function") {
+      const list = window.TimetableApp.getAssignments();
+      return Array.isArray(list) ? list : [];
     }
-  }
-
-  function writeStoredMap(map) {
-    localStorage.setItem(NOTICE_TIME_STORAGE_KEY, JSON.stringify(map));
+    return [];
   }
 
   function sanitizeSettings(raw) {
@@ -116,74 +108,61 @@
         : {};
 
     return {
+      deadlineNotice: raw?.deadlineNotice !== false,
+      lectureNotice: raw?.lectureNotice === true,
       daysBefore: validDays,
       notifyTime: validTime,
-      notifiedKeys: notifiedKeys
+      notifiedKeys
     };
   }
 
-  function pruneNotifiedKeys() {
-    const activeIds = new Set(getAssignmentsList().map(item => String(item.id)));
-    const nextKeys = {};
-
-    Object.keys(noticeSettings.notifiedKeys).forEach(key => {
-      const idPart = key.split(":")[0];
-      if (activeIds.has(idPart)) {
-        nextKeys[key] = noticeSettings.notifiedKeys[key];
-      }
-    });
-
-    noticeSettings.notifiedKeys = nextKeys;
-  }
-
-  async function saveNoticeSettings(statusMessage) {
-    const email = getActiveEmail();
-    const key = getActiveKey();
-
-    if (!email || !key || typeof encryptData !== "function") {
-      return;
-    }
+  async function saveNoticeSettings(nextValues, statusMessage) {
+    const prevSnapshot = structuredClone(noticeSettings);
 
     try {
-      pruneNotifiedKeys();
-      const map = readStoredMap();
-      map[email] = await encryptData(noticeSettings, key);
-      writeStoredMap(map);
-
+      const saved = await TimetableAPI.updateNotificationSettings({
+        deadlineNotice: nextValues.deadlineNotice,
+        lectureNotice: nextValues.lectureNotice,
+        daysBefore: nextValues.daysBefore,
+        notifyTime: nextValues.notifyTime
+      });
+      noticeSettings = sanitizeSettings(saved);
+      applySettingsToUI();
+      renderScheduleList();
       if (statusMessage) {
         saveStatusEl.textContent = statusMessage;
       }
+      saveStatusEl.classList.remove("status-error");
+      return true;
     } catch (error) {
-      console.error(error);
-      saveStatusEl.textContent = "通知時間設定の保存に失敗しました。";
+      noticeSettings = prevSnapshot;
+      applySettingsToUI();
+      renderScheduleList();
+      saveStatusEl.textContent = `通知設定の保存に失敗しました：${error.message}`;
+      saveStatusEl.classList.add("status-error");
+      return false;
     }
   }
 
   async function loadNoticeSettingsForCurrentUser() {
-    const email = getActiveEmail();
-    const key = getActiveKey();
+    const user = getActiveUser();
+    if (!user) return;
 
-    noticeSettings = structuredClone(DEFAULT_SETTINGS);
-
-    if (email && key && typeof decryptData === "function") {
-      const map = readStoredMap();
-      const encrypted = map[email];
-
-      if (encrypted) {
-        try {
-          const decrypted = await decryptData(encrypted, key);
-          noticeSettings = sanitizeSettings(decrypted);
-        } catch (error) {
-          console.error(error);
-          noticeSettings = structuredClone(DEFAULT_SETTINGS);
-        }
-      }
+    lastLoadedUserId = user.id;
+    try {
+      const data = await TimetableAPI.getNotificationSettings();
+      noticeSettings = sanitizeSettings(data);
+      saveStatusEl.classList.remove("status-error");
+      applySettingsToUI();
+      renderScheduleList();
+      await checkDueAssignments();
+    } catch (error) {
+      noticeSettings = structuredClone(DEFAULT_SETTINGS);
+      applySettingsToUI();
+      renderScheduleList();
+      saveStatusEl.textContent = `通知設定の取得に失敗しました：${error.message}`;
+      saveStatusEl.classList.add("status-error");
     }
-
-    lastLoadedEmail = email;
-    applySettingsToUI();
-    renderScheduleList();
-    checkDueAssignments();
   }
 
   function formatDaysLabel(daysBefore) {
@@ -235,6 +214,8 @@
   }
 
   function applySettingsToUI() {
+    deadlineCheckbox.checked = noticeSettings.deadlineNotice;
+    lectureCheckbox.checked = noticeSettings.lectureNotice;
     daysSelect.value = String(noticeSettings.daysBefore);
     timeInput.value = noticeSettings.notifyTime;
 
@@ -300,10 +281,10 @@
   }
 
   function renderScheduleList() {
-    scheduleListEl.innerHTML = "";
-    const items = getAssignmentsList();
+    scheduleListEl.replaceChildren();
+    const listItems = getAssignmentsList();
 
-    if (items.length === 0) {
+    if (listItems.length === 0) {
       const li = document.createElement("li");
       li.textContent = "登録されている提出物はありません。";
       scheduleListEl.appendChild(li);
@@ -318,7 +299,7 @@
     }
 
     const now = new Date();
-    const sorted = [...items].sort((a, b) => a.deadline.localeCompare(b.deadline));
+    const sorted = [...listItems].sort((a, b) => String(a.deadline || "").localeCompare(String(b.deadline || "")));
 
     sorted.forEach(item => {
       const li = document.createElement("li");
@@ -357,19 +338,16 @@
   }
 
   async function checkDueAssignments() {
-    if (appContent.hidden || !getActiveEmail() || !getActiveKey()) {
-      return;
-    }
-
-    if (!deadlineCheckbox.checked) {
+    const user = getActiveUser();
+    if (appContent.hidden || !user || !deadlineCheckbox.checked) {
       return;
     }
 
     const now = new Date();
-    const items = getAssignmentsList();
-    let updated = false;
+    const listItems = getAssignmentsList();
+    let anyRecorded = false;
 
-    items.forEach(item => {
+    for (const item of listItems) {
       const notifyAt = computeNotifyDate(
         item.deadline,
         noticeSettings.daysBefore,
@@ -377,24 +355,33 @@
       );
       const deadlineEnd = computeNotifyDate(item.deadline, 0, "23:59");
 
-      if (!notifyAt || !deadlineEnd) return;
+      if (!notifyAt || !deadlineEnd) continue;
 
       if (now >= notifyAt && now <= deadlineEnd) {
         const key = getScheduleKey(item);
-        if (!noticeSettings.notifiedKeys[key]) {
-          noticeSettings.notifiedKeys[key] = now.getTime();
-          updated = true;
+        if (noticeSettings.notifiedKeys[key] || pendingSendKeys.has(key)) {
+          continue;
+        }
+
+        pendingSendKeys.add(key);
+        try {
+          const res = await TimetableAPI.recordNotificationSent(key);
+          noticeSettings.notifiedKeys[key] = res.notifiedAt;
+          anyRecorded = true;
 
           dispatchNotification(
             "提出物の期限通知",
             `${item.title}（${item.day}曜日${item.period}限／提出期限：${item.deadline}）`
           );
+        } catch (error) {
+          console.error(error);
+        } finally {
+          pendingSendKeys.delete(key);
         }
       }
-    });
+    }
 
-    if (updated) {
-      await saveNoticeSettings();
+    if (anyRecorded) {
       renderScheduleList();
     }
   }
@@ -411,27 +398,42 @@
     }
   }
 
-  async function handleSettingsChange() {
-    noticeSettings.daysBefore = Number(daysSelect.value);
-    noticeSettings.notifyTime = timeInput.value || "09:00";
+  async function handleSettingsChange(customMessage) {
+    const nextValues = {
+      deadlineNotice: deadlineCheckbox.checked,
+      lectureNotice: lectureCheckbox.checked,
+      daysBefore: Number(daysSelect.value),
+      notifyTime: timeInput.value || "09:00"
+    };
 
-    applySettingsToUI();
-    renderScheduleList();
-    await saveNoticeSettings(
-      `設定を保存しました：提出期限の${formatDaysLabel(noticeSettings.daysBefore)} ${noticeSettings.notifyTime} に通知`
-    );
-    await checkDueAssignments();
+    const ok = await saveNoticeSettings(nextValues, customMessage);
+    if (ok && nextValues.deadlineNotice) {
+      await checkDueAssignments();
+    }
   }
 
-  daysSelect.addEventListener("change", handleSettingsChange);
-  timeInput.addEventListener("change", handleSettingsChange);
+  daysSelect.addEventListener("change", () => {
+    const days = Number(daysSelect.value);
+    const time = timeInput.value || "09:00";
+    handleSettingsChange(
+      `設定を保存しました：提出期限の${formatDaysLabel(days)} ${time} に通知`
+    );
+  });
+
+  timeInput.addEventListener("change", () => {
+    const days = Number(daysSelect.value);
+    const time = timeInput.value || "09:00";
+    handleSettingsChange(
+      `設定を保存しました：提出期限の${formatDaysLabel(days)} ${time} に通知`
+    );
+  });
 
   deadlineCheckbox.addEventListener("change", () => {
-    applySettingsToUI();
-    renderScheduleList();
-    if (deadlineCheckbox.checked) {
-      checkDueAssignments();
-    }
+    handleSettingsChange();
+  });
+
+  lectureCheckbox.addEventListener("change", () => {
+    handleSettingsChange();
   });
 
   requestNoticeBtn.addEventListener("click", async () => {
@@ -469,18 +471,20 @@
 
   /* ログイン・ログアウト状態を監視 */
   function syncAuthVisibility() {
-    const isLoggedIn = !appContent.hidden && Boolean(getActiveEmail()) && Boolean(getActiveKey());
+    const user = getActiveUser();
+    const isLoggedIn = !appContent.hidden && Boolean(user);
 
     if (isLoggedIn) {
       startCheckTimer();
-      if (lastLoadedEmail !== getActiveEmail()) {
+      if (lastLoadedUserId !== user.id) {
         loadNoticeSettingsForCurrentUser();
       }
     } else {
       stopCheckTimer();
-      lastLoadedEmail = null;
+      lastLoadedUserId = null;
+      pendingSendKeys.clear();
       noticeSettings = structuredClone(DEFAULT_SETTINGS);
-      toastContainer.innerHTML = "";
+      toastContainer.replaceChildren();
       applySettingsToUI();
       renderScheduleList();
     }
@@ -489,12 +493,17 @@
   const authObserver = new MutationObserver(syncAuthVisibility);
   authObserver.observe(appContent, { attributes: true, attributeFilter: ["hidden"] });
 
-  /* 提出物一覧の更新を検知して通知予定を再描画 */
+  document.addEventListener("timetable:assignments-updated", () => {
+    if (!appContent.hidden) {
+      renderScheduleList();
+      checkDueAssignments();
+    }
+  });
+
   if (allAssignmentList) {
     const assignmentObserver = new MutationObserver(() => {
       if (!appContent.hidden) {
         renderScheduleList();
-        checkDueAssignments();
       }
     });
     assignmentObserver.observe(allAssignmentList, { childList: true });

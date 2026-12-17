@@ -1,0 +1,423 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding-bottom: 85px;
+  background: #f3f5fa;
+  color: #333;
+  font-family: "Meiryo", sans-serif;
+}
+
+/* ヘッダー */
+header {
+  background: #526fc4;
+  color: white;
+  padding: 12px 5%;
+  text-align: left;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 21px;
+}
+
+header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+}
+
+/* メイン画面 */
+main {
+  width: 96%;
+  max-width: 1400px;
+  margin: 15px auto;
+}
+
+/* パネル */
+.panel {
+  background: white;
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 12px;
+  box-shadow: 0 3px 10px #00000010;
+}
+
+h2 {
+  margin-top: 0;
+  color: #405da9;
+}
+
+/* ページ切り替え */
+.page {
+  display: none;
+}
+
+.page.active {
+  display: block;
+}
+
+/* 時間割テーブル */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  table-layout: fixed;
+}
+
+th,
+td {
+  border: 1px solid #ddd;
+  padding: 7px 4px;
+}
+
+th {
+  background: #e9edfa;
+}
+
+/* 講義マス */
+.lecture {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  background: #e4eaff;
+  border-radius: 6px;
+  padding: 5px;
+  min-height: 38px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.lecture:hover {
+  background: #cbd7ff;
+}
+
+/* ＋ボタン */
+.lecture-plus {
+  padding: 3px 7px;
+  font-size: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 設定画面 */
+.settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.settings section {
+  background: #f8f9fc;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 18px;
+}
+
+/* 入力欄 */
+input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 10px;
+  margin: 8px 0;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+}
+
+/* ボタン */
+button {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 5px;
+  background: #526fc4;
+  color: white;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.85;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 削除ボタン */
+.delete-button {
+  background: #d46b6b;
+  margin-left: 5px;
+}
+
+/* 提出物リスト */
+.setting-list {
+  padding-left: 20px;
+}
+
+.setting-list li {
+  margin: 12px 0;
+}
+
+/* 説明文 */
+.note {
+  color: #888;
+  font-size: 13px;
+}
+
+.status-error {
+  color: #d46b6b;
+  font-weight: bold;
+}
+
+.status-success {
+  color: #2f7d4d;
+  font-weight: bold;
+}
+
+/* 戻るボタン */
+.back-button {
+  background: #e9edfa;
+  color: #405da9;
+  margin-bottom: 20px;
+}
+
+/* 画面下のタブ */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  background: white;
+  border-top: 1px solid #ddd;
+  box-shadow: 0 -2px 8px #00000010;
+  padding: 8px 0;
+  z-index: 100;
+}
+
+.nav-button {
+  flex: 1;
+  background: white;
+  color: #777;
+  border-radius: 0;
+  padding: 8px 3px;
+  font-size: 13px;
+}
+
+.nav-button span {
+  display: block;
+  font-size: 21px;
+  margin-bottom: 3px;
+}
+
+.nav-button.active {
+  color: #526fc4;
+  font-weight: bold;
+}
+
+/* 通知設定 */
+.notification-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 5px;
+  border-bottom: 1px solid #ddd;
+  gap: 15px;
+}
+
+.notification-option p {
+  margin: 5px 0 0;
+  color: #888;
+  font-size: 13px;
+}
+
+.notification-option input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* ログイン・登録 */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.auth-panel {
+  width: 100%;
+  max-width: 450px;
+}
+
+.auth-panel h2,
+.auth-panel h3 {
+  color: #405da9;
+}
+
+.auth-panel form {
+  margin-bottom: 15px;
+}
+
+.auth-panel label {
+  display: block;
+  font-size: 14px;
+  margin-top: 10px;
+}
+
+.auth-panel button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.auth-panel hr {
+  border: 0;
+  border-top: 1px solid #ddd;
+  margin: 25px 0;
+}
+
+.remember-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+
+.remember-label input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+#auth-message {
+  color: #d46b6b;
+  overflow-wrap: anywhere;
+}
+
+#auth-message.status-success {
+  color: #2f7d4d;
+}
+
+/* ログアウト */
+#logout-button {
+  margin-top: 10px;
+  background: white;
+  color: #526fc4;
+}
+
+/* スマートフォン対応 */
+@media (max-width: 700px) {
+  main {
+    width: 98%;
+    margin: 10px auto;
+  }
+
+  .settings {
+    grid-template-columns: 1fr;
+  }
+
+  th,
+  td {
+    padding: 5px 2px;
+    font-size: 11px;
+  }
+
+  .lecture {
+    flex-direction: column;
+    padding: 4px 2px;
+    font-size: 10px;
+    min-height: 45px;
+  }
+
+  .lecture-plus {
+    padding: 3px 7px;
+  }
+
+  .panel {
+    padding: 10px;
+  }
+
+  header {
+    padding: 10px 3%;
+  }
+
+  header h1 {
+    font-size: 19px;
+  }
+}
+
+/* hidden属性を確実に反映 */
+[hidden] {
+  display: none !important;
+}
+
+/* 6曜日の時間割表示 */
+#timetable {
+  width: 100%;
+  overflow-x: auto;
+}
+
+#timetable table {
+  width: 100%;
+  min-width: 850px;
+  table-layout: fixed;
+}
+
+/* 持ち物リスト */
+.item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.item-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.item-row input[type="checkbox"] {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.item-checked {
+  text-decoration: line-through;
+  color: #888;
+}
+
+#item-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#item-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+#item-form button {
+  flex-shrink: 0;
+}
+
+/* 持ち物一覧ページ */
+.all-item-row {
+  padding: 10px 0;
+  border-bottom: 1px solid #e5e7ef;
+}
+
+.all-item-row label {
+  flex: 1;
+}
+
+.all-item-row label span {
+  overflow-wrap: anywhere;
+}
